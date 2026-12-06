@@ -1,0 +1,11 @@
+{
+  "parent": "tacz:item/ammo_box/gold_ammo_box_close",
+  "overrides": [
+    {
+      "predicate": {
+        "taczpickups:recharging": 1
+      },
+      "model": "tacz:item/ammo_box/gold_ammo_box_open"
+    }
+  ]
+}
