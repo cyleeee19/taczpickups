@@ -2,6 +2,8 @@ package com.cylee.taczpickups.item;
 
 import com.cylee.taczpickups.AmmoPickupHandler;
 import com.cylee.taczpickups.GunAmmoInitializer;
+import com.cylee.taczpickups.TaczPickupsAttributes;
+import com.cylee.taczpickups.client.AmmoBoxClientSetup;
 import com.cylee.taczpickups.network.TaczPickupsNetwork;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.item.IGun;
@@ -18,6 +20,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 
 import javax.annotation.Nullable;
 import java.util.HashSet;
@@ -33,15 +37,13 @@ public abstract class AbstractAmmoBox extends Item {
 
     public static final int DEFAULT_TINT_COLOR = 0x727D6B;
 
-    private final float refillFraction;
-    private final int maxGunsRefilled;
+    private final float refillMagazines;
     private final int cooldownTicks;
     private final float requiredMeleeDamage;
 
-    protected AbstractAmmoBox(Properties properties, float refillFraction, int maxGunsRefilled, int cooldownTicks, float requiredMeleeDamage) {
+    protected AbstractAmmoBox(Properties properties, float refillMagazines, int cooldownTicks, float requiredMeleeDamage) {
         super(properties.stacksTo(1));
-        this.refillFraction = refillFraction;
-        this.maxGunsRefilled = maxGunsRefilled;
+        this.refillMagazines = refillMagazines;
         this.cooldownTicks = cooldownTicks;
         this.requiredMeleeDamage = requiredMeleeDamage;
     }
@@ -50,12 +52,8 @@ public abstract class AbstractAmmoBox extends Item {
         return DEFAULT_TINT_COLOR;
     }
 
-    public float getRefillFraction() {
-        return refillFraction;
-    }
-
-    public int getMaxGunsRefilled() {
-        return maxGunsRefilled;
+    public float getRefillMagazines() {
+        return refillMagazines;
     }
 
     public int getCooldownTicks() {
@@ -165,6 +163,7 @@ public abstract class AbstractAmmoBox extends Item {
     private int refillHotbarGuns(ServerPlayer player) {
         int totalGranted = 0;
         int gunsFound = 0;
+        int maxGunsRefilled = TaczPickupsAttributes.getAmmoBoxGunRefills(player);
         List<ItemStack> items = player.getInventory().items;
         int hotbarSize = Math.min(Inventory.getSelectionSize(), items.size());
         for (int slot = 0; slot < hotbarSize && gunsFound < maxGunsRefilled; slot++) {
@@ -172,17 +171,15 @@ public abstract class AbstractAmmoBox extends Item {
             if (gunStack.isEmpty() || !(gunStack.getItem() instanceof IGun gun)) {
                 continue;
             }
-            var data = TimelessAPI.getCommonGunIndex(gun.getGunId(gunStack))
-                    .map(i -> i.getGunData())
-                    .orElse(null);
-            if (data == null) {
+            var index = TimelessAPI.getCommonGunIndex(gun.getGunId(gunStack)).orElse(null);
+            if (index == null || index.getGunData() == null) {
                 continue;
             }
             gunsFound++;
-            int mag = Math.max(0, data.getAmmoAmount());
-            int max = mag * GunAmmoInitializer.maxReserveMagazines;
+            int mag = Math.max(0, index.getGunData().getAmmoAmount());
+            int max = mag * GunAmmoInitializer.getMaxReserveMagazines(index);
             gun.setMaxDummyAmmoAmount(gunStack, max);
-            int refillAmount = (int) Math.ceil(max * getRefillFraction());
+            int refillAmount = (int) Math.ceil(mag * getRefillMagazines());
             int grant = Math.min(refillAmount, Math.max(0, max - gun.getDummyAmmoAmount(gunStack)));
             if (grant > 0) {
                 gun.addDummyAmmoAmount(gunStack, grant);
@@ -218,7 +215,9 @@ public abstract class AbstractAmmoBox extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        int percent = Math.round(refillFraction * 100.0F);
+        String magazines = formatNumber(refillMagazines);
+        Integer clientRefills = DistExecutor.unsafeCallWhenOn(Dist.CLIENT, () -> () -> AmmoBoxClientSetup.getClientAmmoBoxGunRefills());
+        int maxGunsRefilled = clientRefills != null ? clientRefills : TaczPickupsAttributes.DEFAULT_AMMO_BOX_GUN_REFILLS;
         MobEffectInstance extraEffect = createExtraEffect();
         if (extraEffect != null) {
             Component effectName = Component.literal(
@@ -227,12 +226,12 @@ public abstract class AbstractAmmoBox extends Item {
             String effectSeconds = formatNumber(extraEffect.getDuration() / 20.0F);
             tooltip.add(Component.translatable(
                     "tooltip.taczpickups.ammo_box.refill_with_effect",
-                    percent, maxGunsRefilled, effectName, effectSeconds
+                    magazines, maxGunsRefilled, effectName, effectSeconds
             ).withStyle(ChatFormatting.GRAY));
         } else {
             tooltip.add(Component.translatable(
                     "tooltip.taczpickups.ammo_box.refill",
-                    percent, maxGunsRefilled
+                    magazines, maxGunsRefilled
             ).withStyle(ChatFormatting.GRAY));
         }
 
@@ -249,9 +248,14 @@ public abstract class AbstractAmmoBox extends Item {
     }
 
     private static String formatNumber(float value) {
-        return value == (int) value
-                ? Integer.toString((int) value)
-                : String.format(Locale.ROOT, "%.1f", value);
+        if (value == (int) value) {
+            return Integer.toString((int) value);
+        }
+        String formatted = String.format(Locale.ROOT, "%.2f", value);
+        if (formatted.endsWith("0")) {
+            formatted = formatted.substring(0, formatted.length() - 1);
+        }
+        return formatted;
     }
 
     private static String toRoman(int number) {

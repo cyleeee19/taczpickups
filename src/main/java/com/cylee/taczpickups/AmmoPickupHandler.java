@@ -41,10 +41,10 @@ public final class AmmoPickupHandler {
         Player player = event.getEntity();
         if (player.level().isClientSide || !(player.getMainHandItem().getItem() instanceof IGun gun)) return;
         var stack = player.getMainHandItem();
-        var data = TimelessAPI.getCommonGunIndex(gun.getGunId(stack)).map(i -> i.getGunData()).orElse(null);
-        if (data == null) return;
-        int mag = Math.max(0, data.getAmmoAmount());
-        int max = mag * GunAmmoInitializer.maxReserveMagazines;
+        var index = TimelessAPI.getCommonGunIndex(gun.getGunId(stack)).orElse(null);
+        if (index == null || index.getGunData() == null) return;
+        int mag = Math.max(0, index.getGunData().getAmmoAmount());
+        int max = mag * GunAmmoInitializer.getMaxReserveMagazines(index);
         gun.setMaxDummyAmmoAmount(stack, max);
         int grant = Math.min((mag + 1) / 2, Math.max(0, max - gun.getDummyAmmoAmount(stack)));
         if (grant == 0) return;

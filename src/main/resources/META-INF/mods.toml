@@ -4,7 +4,7 @@ license="All Rights Reserved"
 
 [[mods]]
 modId="taczpickups"
-version="0.1.0"
+version="0.1.1"
 displayName="Tacz Pickups"
 authors="cylee"
 description='''TaCZ pickup and ammunition behavior changes.'''

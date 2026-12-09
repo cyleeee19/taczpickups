@@ -2,8 +2,9 @@
   "item.taczpickups.ammo_pickup": "Ammo Pickup",
   "item.taczpickups.iron_ammo_box": "Iron Ammo Box",
   "item.taczpickups.gold_ammo_box": "Gold Ammo Box",
-  "tooltip.taczpickups.ammo_box.refill": "Refill %s%% of reserve ammo for the first %s guns in the hotbar.",
-  "tooltip.taczpickups.ammo_box.refill_with_effect": "Refill %s%% of reserve ammo for the first %s guns in the hotbar and gives %s for %s seconds.",
+  "attribute.name.taczpickups.ammo_box_gun_refills": "Ammo Box Gun Refills",
+  "tooltip.taczpickups.ammo_box.refill": "Refill %s magazines of ammo for the first %s guns in the hotbar.",
+  "tooltip.taczpickups.ammo_box.refill_with_effect": "Refill %s magazines of ammo for the first %s guns in the hotbar and gives %s for %s seconds.",
   "tooltip.taczpickups.ammo_box.cooldown": "%ss cooldown.",
   "tooltip.taczpickups.ammo_box.melee_required": "Deal >=%s melee damage in one hit to recharge."
 }

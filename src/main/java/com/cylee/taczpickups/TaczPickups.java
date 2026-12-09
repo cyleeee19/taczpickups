@@ -24,7 +24,9 @@ public final class TaczPickups {
     public static final RegistryObject<Item> GOLD_AMMO_BOX = ITEMS.register("gold_ammo_box", () -> new GoldAmmoBoxItem(new Item.Properties().stacksTo(1)));
 
     public TaczPickups() {
-        ITEMS.register(FMLJavaModLoadingContext.get().getModEventBus());
+        IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
+        ITEMS.register(modEventBus);
+        TaczPickupsAttributes.register(modEventBus);
         TaczPickupsNetwork.register();
     }
 }

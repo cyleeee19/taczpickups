@@ -1,7 +1,9 @@
 package com.cylee.taczpickups.client;
 
 import com.cylee.taczpickups.TaczPickups;
+import com.cylee.taczpickups.TaczPickupsAttributes;
 import com.cylee.taczpickups.item.AbstractAmmoBox;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.resources.ResourceLocation;
@@ -21,6 +23,10 @@ import java.util.List;
 @Mod.EventBusSubscriber(modid = TaczPickups.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class AmmoBoxClientSetup {
     private AmmoBoxClientSetup() {}
+
+    public static int getClientAmmoBoxGunRefills() {
+        return TaczPickupsAttributes.getAmmoBoxGunRefills(Minecraft.getInstance().player);
+    }
 
     private static List<AbstractAmmoBox> allAmmoBoxes() {
         List<AbstractAmmoBox> boxes = new ArrayList<>();
