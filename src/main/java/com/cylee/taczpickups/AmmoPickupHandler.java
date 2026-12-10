@@ -10,14 +10,17 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.player.EntityItemPickupEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
+import java.util.List;
+
 @Mod.EventBusSubscriber(modid = TaczPickups.MODID)
 public final class AmmoPickupHandler {
-    private static final String MARKER = "TaczPickupsReservePickup";
     private AmmoPickupHandler() {}
 
     @SubscribeEvent
@@ -35,20 +38,62 @@ public final class AmmoPickupHandler {
     @SubscribeEvent
     public static void pickup(EntityItemPickupEvent event) {
         ItemEntity entity = event.getItem();
-        var dropped = entity.getItem();
-        if (!dropped.is(TaczPickups.AMMO_PICKUP.get())) return;
+        if (!entity.getItem().is(TaczPickups.AMMO_PICKUP.get())) return;
         event.setCanceled(true);
         Player player = event.getEntity();
-        if (player.level().isClientSide || !(player.getMainHandItem().getItem() instanceof IGun gun)) return;
-        var stack = player.getMainHandItem();
+        if (player.level().isClientSide) return;
+        if (TaczPickupsAttributes.getPickupRadius(player) <= 0.0D) return;
+        tryConsumePickup(player, entity, false);
+    }
+
+    @SubscribeEvent
+    public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || event.player.level().isClientSide) return;
+        Player player = event.player;
+        if (!player.isAlive() || player.isSpectator()) return;
+        double radius = TaczPickupsAttributes.getPickupRadius(player);
+        if (radius <= TaczPickupsAttributes.DEFAULT_PICKUP_RADIUS) return;
+        if (!(player.getMainHandItem().getItem() instanceof IGun)) return;
+
+        AABB box = player.getBoundingBox().inflate(radius);
+        double maxDistSqr = radius * radius;
+        List<ItemEntity> nearby = player.level().getEntitiesOfClass(
+                ItemEntity.class,
+                box,
+                item -> item.isAlive()
+                        && !item.hasPickUpDelay()
+                        && item.getItem().is(TaczPickups.AMMO_PICKUP.get())
+        );
+        for (ItemEntity entity : nearby) {
+            if (entity.distanceToSqr(player) > maxDistSqr) continue;
+            if (!tryConsumePickup(player, entity, true)) {
+                break;
+            }
+        }
+    }
+
+    private static boolean tryConsumePickup(Player player, ItemEntity entity, boolean playTakeAnimation) {
+        ItemStack dropped = entity.getItem();
+        if (dropped.isEmpty() || !dropped.is(TaczPickups.AMMO_PICKUP.get())) return false;
+        if (!(player.getMainHandItem().getItem() instanceof IGun gun)) return false;
+
+        ItemStack stack = player.getMainHandItem();
         var index = TimelessAPI.getCommonGunIndex(gun.getGunId(stack)).orElse(null);
-        if (index == null || index.getGunData() == null) return;
+        if (index == null || index.getGunData() == null) return false;
+
         int mag = Math.max(0, index.getGunData().getAmmoAmount());
         int max = mag * GunAmmoInitializer.getMaxReserveMagazines(index);
         gun.setMaxDummyAmmoAmount(stack, max);
-        int grant = Math.min((mag + 1) / 2, Math.max(0, max - gun.getDummyAmmoAmount(stack)));
-        if (grant == 0) return;
+
+        double refillMagazines = TaczPickupsAttributes.getPickupRefillMagazines(player);
+        int refillAmount = (int) Math.ceil(mag * refillMagazines);
+        int grant = Math.min(refillAmount, Math.max(0, max - gun.getDummyAmmoAmount(stack)));
+        if (grant <= 0) return false;
+
         gun.addDummyAmmoAmount(stack, grant);
+        if (playTakeAnimation) {
+            player.take(entity, 1);
+        }
         dropped.shrink(1);
         if (dropped.isEmpty()) entity.discard();
         player.getInventory().setChanged();
@@ -57,6 +102,7 @@ public final class AmmoPickupHandler {
         if (player instanceof ServerPlayer serverPlayer) {
             TaczPickupsNetwork.sendAmmoPickupNotify(serverPlayer, grant);
         }
+        return true;
     }
 
     public static void playPickupSounds(Player player) {

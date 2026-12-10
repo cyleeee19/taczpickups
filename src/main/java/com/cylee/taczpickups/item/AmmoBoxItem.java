@@ -2,14 +2,23 @@ package com.cylee.taczpickups.item;
 
 import com.cylee.taczpickups.AmmoPickupHandler;
 import com.cylee.taczpickups.GunAmmoInitializer;
+import com.cylee.taczpickups.TaczPickups;
 import com.cylee.taczpickups.TaczPickupsAttributes;
+import com.cylee.taczpickups.TaczPickupsEffects;
 import com.cylee.taczpickups.client.AmmoBoxClientSetup;
+import com.cylee.taczpickups.config.AmmoBoxDefinition;
+import com.cylee.taczpickups.config.AmmoBoxRegistry;
 import com.cylee.taczpickups.network.TaczPickupsNetwork;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.item.IGun;
 import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
@@ -24,44 +33,47 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.DistExecutor;
 
 import javax.annotation.Nullable;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 
-public abstract class AbstractAmmoBox extends Item {
+public class AmmoBoxItem extends Item {
+    public static final String TAG_BOX_ID = "BoxId";
     private static final String TAG_RECHARGING = "TaczPickupsBoxRecharging";
     private static final String TAG_READY_TIME = "TaczPickupsBoxReadyTime";
     private static final String TAG_TIME_READY = "TaczPickupsBoxTimeReady";
     private static final String TAG_MELEE_READY = "TaczPickupsBoxMeleeReady";
 
-    public static final int DEFAULT_TINT_COLOR = 0x727D6B;
-
-    private final float refillMagazines;
-    private final int cooldownTicks;
-    private final float requiredMeleeDamage;
-
-    protected AbstractAmmoBox(Properties properties, float refillMagazines, int cooldownTicks, float requiredMeleeDamage) {
+    public AmmoBoxItem(Properties properties) {
         super(properties.stacksTo(1));
-        this.refillMagazines = refillMagazines;
-        this.cooldownTicks = cooldownTicks;
-        this.requiredMeleeDamage = requiredMeleeDamage;
     }
 
-    public int getTintColor() {
-        return DEFAULT_TINT_COLOR;
+    public static ItemStack createStack(String boxId) {
+        ItemStack stack = new ItemStack(TaczPickups.AMMO_BOX.get());
+        setBoxId(stack, boxId);
+        return stack;
     }
 
-    public float getRefillMagazines() {
-        return refillMagazines;
+    public static void setBoxId(ItemStack stack, String boxId) {
+        stack.getOrCreateTag().putString(TAG_BOX_ID, boxId.toLowerCase(Locale.ROOT));
     }
 
-    public int getCooldownTicks() {
-        return cooldownTicks;
+    public static String getBoxId(ItemStack stack) {
+        CompoundTag tag = stack.getTag();
+        if (tag != null && tag.contains(TAG_BOX_ID, Tag.TAG_STRING)) {
+            String id = tag.getString(TAG_BOX_ID);
+            if (!id.isBlank()) {
+                return id.toLowerCase(Locale.ROOT);
+            }
+        }
+        return AmmoBoxRegistry.getDefaultId();
     }
 
-    public float getRequiredMeleeDamage() {
-        return requiredMeleeDamage;
+    public static AmmoBoxDefinition getDefinition(ItemStack stack) {
+        return AmmoBoxRegistry.getClientOrFallback(getBoxId(stack));
+    }
+
+    public static AmmoBoxDefinition getServerDefinition(ItemStack stack) {
+        return AmmoBoxRegistry.getServerOrFallback(getBoxId(stack));
     }
 
     public static boolean isRecharging(ItemStack stack) {
@@ -84,12 +96,16 @@ public abstract class AbstractAmmoBox extends Item {
         return tag != null ? tag.getLong(TAG_READY_TIME) : 0L;
     }
 
-    public static void startRecharging(ItemStack stack, long currentGameTime, int cooldownTicks) {
+    public static void startRecharging(ItemStack stack, long currentGameTime, int cooldownTicks, boolean requireMelee) {
         CompoundTag tag = stack.getOrCreateTag();
+        if (cooldownTicks <= 0 && !requireMelee) {
+            clearRecharging(stack);
+            return;
+        }
         tag.putBoolean(TAG_RECHARGING, true);
-        tag.putLong(TAG_READY_TIME, currentGameTime + cooldownTicks);
+        tag.putLong(TAG_READY_TIME, currentGameTime + Math.max(0, cooldownTicks));
         tag.putBoolean(TAG_TIME_READY, cooldownTicks <= 0);
-        tag.putBoolean(TAG_MELEE_READY, false);
+        tag.putBoolean(TAG_MELEE_READY, !requireMelee);
     }
 
     public static boolean markTimeReady(ItemStack stack) {
@@ -127,18 +143,6 @@ public abstract class AbstractAmmoBox extends Item {
         tag.remove(TAG_MELEE_READY);
     }
 
-    @Nullable
-    protected MobEffectInstance createExtraEffect() {
-        return null;
-    }
-
-    protected void applyExtraEffects(ServerPlayer player, ItemStack stack) {
-        MobEffectInstance effect = createExtraEffect();
-        if (effect != null) {
-            player.addEffect(effect);
-        }
-    }
-
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
@@ -147,20 +151,21 @@ public abstract class AbstractAmmoBox extends Item {
         }
 
         if (!level.isClientSide() && player instanceof ServerPlayer serverPlayer) {
-            int totalGranted = refillHotbarGuns(serverPlayer);
+            AmmoBoxDefinition def = getServerDefinition(stack);
+            int totalGranted = refillHotbarGuns(serverPlayer, def);
             AmmoPickupHandler.playPickupSounds(serverPlayer);
             if (totalGranted > 0) {
                 TaczPickupsNetwork.sendAmmoPickupNotify(serverPlayer, totalGranted);
             }
-            applyExtraEffects(serverPlayer, stack);
-            disableAllAmmoBoxes(serverPlayer, level.getGameTime());
+            executeCommands(serverPlayer, def.commands());
+            disableAllAmmoBoxes(serverPlayer, level.getGameTime(), def.cooldownTicks());
             serverPlayer.getInventory().setChanged();
         }
 
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
     }
 
-    private int refillHotbarGuns(ServerPlayer player) {
+    private int refillHotbarGuns(ServerPlayer player, AmmoBoxDefinition def) {
         int totalGranted = 0;
         int gunsFound = 0;
         int maxGunsRefilled = TaczPickupsAttributes.getAmmoBoxGunRefills(player);
@@ -179,7 +184,7 @@ public abstract class AbstractAmmoBox extends Item {
             int mag = Math.max(0, index.getGunData().getAmmoAmount());
             int max = mag * GunAmmoInitializer.getMaxReserveMagazines(index);
             gun.setMaxDummyAmmoAmount(gunStack, max);
-            int refillAmount = (int) Math.ceil(mag * getRefillMagazines());
+            int refillAmount = (int) Math.ceil(mag * def.refillMagazines());
             int grant = Math.min(refillAmount, Math.max(0, max - gun.getDummyAmmoAmount(gunStack)));
             if (grant > 0) {
                 gun.addDummyAmmoAmount(gunStack, grant);
@@ -189,23 +194,67 @@ public abstract class AbstractAmmoBox extends Item {
         return totalGranted;
     }
 
-    private static void disableAllAmmoBoxes(ServerPlayer player, long gameTime) {
-        Set<AbstractAmmoBox> seenTypes = new HashSet<>();
-        disableBoxesInList(player.getInventory().items, gameTime, seenTypes);
-        disableBoxesInList(player.getInventory().offhand, gameTime, seenTypes);
-        disableBoxesInList(player.getInventory().armor, gameTime, seenTypes);
-        for (AbstractAmmoBox boxType : seenTypes) {
-            player.getCooldowns().addCooldown(boxType, boxType.getCooldownTicks());
+    private static void executeCommands(ServerPlayer player, List<String> commands) {
+        if (commands.isEmpty() || player.getServer() == null) {
+            return;
+        }
+        CommandSourceStack source = player.createCommandSourceStack()
+                .withPermission(2)
+                .withSuppressedOutput();
+        Commands dispatcher = player.getServer().getCommands();
+        String playerName = player.getGameProfile().getName();
+        for (String rawCommand : commands) {
+            if (rawCommand == null || rawCommand.isBlank()) {
+                continue;
+            }
+            String command = rawCommand.trim();
+            if (command.startsWith("/")) {
+                command = command.substring(1);
+            }
+            command = command.replace("{player}", playerName);
+            dispatcher.performPrefixedCommand(source, command);
         }
     }
 
-    private static void disableBoxesInList(List<ItemStack> stacks, long gameTime, Set<AbstractAmmoBox> seenTypes) {
+    private static void disableAllAmmoBoxes(ServerPlayer player, long gameTime, int usedCooldownTicks) {
+        disableBoxesInList(player.getInventory().items, gameTime);
+        disableBoxesInList(player.getInventory().offhand, gameTime);
+        disableBoxesInList(player.getInventory().armor, gameTime);
+        if (usedCooldownTicks > 0) {
+            player.getCooldowns().addCooldown(TaczPickups.AMMO_BOX.get(), usedCooldownTicks);
+            player.addEffect(new MobEffectInstance(
+                    TaczPickupsEffects.AMMO_BOX_COOLDOWN.get(),
+                    usedCooldownTicks,
+                    0,
+                    false,
+                    false,
+                    true
+            ));
+        }
+    }
+
+    private static void disableBoxesInList(List<ItemStack> stacks, long gameTime) {
         for (ItemStack invStack : stacks) {
-            if (!invStack.isEmpty() && invStack.getItem() instanceof AbstractAmmoBox box) {
-                startRecharging(invStack, gameTime, box.getCooldownTicks());
-                seenTypes.add(box);
+            if (!invStack.isEmpty() && invStack.getItem() instanceof AmmoBoxItem) {
+                AmmoBoxDefinition def = getServerDefinition(invStack);
+                startRecharging(invStack, gameTime, def.cooldownTicks(), def.requiredMeleeDamage() > 0.0F);
             }
         }
+    }
+
+    @Override
+    public Component getName(ItemStack stack) {
+        AmmoBoxDefinition def = getDefinition(stack);
+        MutableComponent name = Component.literal(def.displayName());
+        if (def.nameColor() != null) {
+            name.withStyle(Style.EMPTY.withColor(def.nameColor()));
+        }
+        return name;
+    }
+
+    @Override
+    public boolean isFoil(ItemStack stack) {
+        return getDefinition(stack).glint() || super.isFoil(stack);
     }
 
     @Override
@@ -215,36 +264,34 @@ public abstract class AbstractAmmoBox extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        String magazines = formatNumber(refillMagazines);
+        AmmoBoxDefinition def = getDefinition(stack);
+        String magazines = formatNumber(def.refillMagazines());
         Integer clientRefills = DistExecutor.unsafeCallWhenOn(Dist.CLIENT, () -> () -> AmmoBoxClientSetup.getClientAmmoBoxGunRefills());
         int maxGunsRefilled = clientRefills != null ? clientRefills : TaczPickupsAttributes.DEFAULT_AMMO_BOX_GUN_REFILLS;
-        MobEffectInstance extraEffect = createExtraEffect();
-        if (extraEffect != null) {
-            Component effectName = Component.literal(
-                    extraEffect.getEffect().getDisplayName().getString() + " " + toRoman(extraEffect.getAmplifier() + 1)
-            );
-            String effectSeconds = formatNumber(extraEffect.getDuration() / 20.0F);
-            tooltip.add(Component.translatable(
-                    "tooltip.taczpickups.ammo_box.refill_with_effect",
-                    magazines, maxGunsRefilled, effectName, effectSeconds
-            ).withStyle(ChatFormatting.GRAY));
-        } else {
-            tooltip.add(Component.translatable(
-                    "tooltip.taczpickups.ammo_box.refill",
-                    magazines, maxGunsRefilled
-            ).withStyle(ChatFormatting.GRAY));
+
+        tooltip.add(Component.translatable(
+                "tooltip.taczpickups.ammo_box.refill",
+                magazines, maxGunsRefilled
+        ).withStyle(ChatFormatting.GRAY));
+
+        for (String extra : def.extraTooltips()) {
+            tooltip.add(Component.literal(extra).withStyle(ChatFormatting.GRAY));
         }
 
         boolean waitingForCooldown = isRecharging(stack) && !isTimeReady(stack);
         boolean waitingForMelee = isRecharging(stack) && !isMeleeReady(stack);
 
-        String cooldownSeconds = formatNumber(cooldownTicks / 20.0F);
-        tooltip.add(Component.translatable("tooltip.taczpickups.ammo_box.cooldown", cooldownSeconds)
-                .withStyle(waitingForCooldown ? ChatFormatting.GOLD : ChatFormatting.WHITE));
+        if (def.cooldownTicks() > 0) {
+            String cooldownSeconds = formatNumber(def.cooldownTicks() / 20.0F);
+            tooltip.add(Component.translatable("tooltip.taczpickups.ammo_box.cooldown", cooldownSeconds)
+                    .withStyle(waitingForCooldown ? ChatFormatting.GOLD : ChatFormatting.WHITE));
+        }
 
-        String dmg = formatNumber(requiredMeleeDamage);
-        tooltip.add(Component.translatable("tooltip.taczpickups.ammo_box.melee_required", dmg)
-                .withStyle(waitingForMelee ? ChatFormatting.GOLD : ChatFormatting.WHITE));
+        if (def.requiredMeleeDamage() > 0.0F) {
+            String dmg = formatNumber(def.requiredMeleeDamage());
+            tooltip.add(Component.translatable("tooltip.taczpickups.ammo_box.melee_required", dmg)
+                    .withStyle(waitingForMelee ? ChatFormatting.GOLD : ChatFormatting.WHITE));
+        }
     }
 
     private static String formatNumber(float value) {
@@ -256,16 +303,5 @@ public abstract class AbstractAmmoBox extends Item {
             formatted = formatted.substring(0, formatted.length() - 1);
         }
         return formatted;
-    }
-
-    private static String toRoman(int number) {
-        return switch (number) {
-            case 1 -> "I";
-            case 2 -> "II";
-            case 3 -> "III";
-            case 4 -> "IV";
-            case 5 -> "V";
-            default -> Integer.toString(number);
-        };
     }
 }

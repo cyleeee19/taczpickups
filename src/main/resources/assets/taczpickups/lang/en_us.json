@@ -1,10 +1,13 @@
 {
+  "itemGroup.taczpickups": "TaCZ Pickups",
   "item.taczpickups.ammo_pickup": "Ammo Pickup",
-  "item.taczpickups.iron_ammo_box": "Iron Ammo Box",
-  "item.taczpickups.gold_ammo_box": "Gold Ammo Box",
+  "item.taczpickups.ammo_box": "Ammo Box",
   "attribute.name.taczpickups.ammo_box_gun_refills": "Ammo Box Gun Refills",
+  "attribute.name.taczpickups.pickup_refill_magazines": "Pickup Refill Magazines",
+  "attribute.name.taczpickups.pickup_radius": "Pickup Radius",
+  "effect.taczpickups.ammo_box_cooldown": "Ammo Box Recharging",
+  "effect.taczpickups.ammo_box_buff": "Ammo Box Empowered",
   "tooltip.taczpickups.ammo_box.refill": "Refill %s magazines of ammo for the first %s guns in the hotbar.",
-  "tooltip.taczpickups.ammo_box.refill_with_effect": "Refill %s magazines of ammo for the first %s guns in the hotbar and gives %s for %s seconds.",
   "tooltip.taczpickups.ammo_box.cooldown": "%ss cooldown.",
   "tooltip.taczpickups.ammo_box.melee_required": "Deal >=%s melee damage in one hit to recharge."
 }
