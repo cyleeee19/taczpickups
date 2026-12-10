@@ -1,13 +1,13 @@
 modLoader="javafml"
 loaderVersion="[47,)"
-license="All Rights Reserved"
+license="${mod_license}"
 
 [[mods]]
-modId="taczpickups"
-version="0.1.1"
-displayName="Tacz Pickups"
-authors="cylee"
-description='''TaCZ pickup and ammunition behavior changes.'''
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+authors="${mod_authors}"
+description='''${mod_description}'''
 
 [[dependencies.taczpickups]]
 modId="forge"
@@ -27,6 +27,13 @@ side="BOTH"
 modId = "tacz"
 mandatory = true
 versionRange = "[1.1.4,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.taczpickups]]
+modId = "cattributes"
+mandatory = true
+versionRange = "[0.1.0,)"
 ordering = "AFTER"
 side = "BOTH"
 

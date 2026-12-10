@@ -1,6 +1,9 @@
 package com.cylee.taczpickups;
 
-import com.cylee.taczpickups.item.AbstractAmmoBox;
+import com.cylee.taczpickups.config.AmmoBoxDefinition;
+import com.cylee.taczpickups.config.AmmoBoxRegistry;
+import com.cylee.taczpickups.item.AmmoBoxItem;
+import com.cylee.taczpickups.network.TaczPickupsNetwork;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -11,7 +14,9 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.event.server.ServerAboutToStartEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -22,9 +27,21 @@ public final class AmmoBoxHandler {
     private AmmoBoxHandler() {}
 
     @SubscribeEvent
+    public static void onServerAboutToStart(ServerAboutToStartEvent event) {
+        AmmoBoxRegistry.reloadFromDisk();
+    }
+
+    @SubscribeEvent
+    public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer serverPlayer) {
+            TaczPickupsNetwork.syncAmmoBoxesToPlayer(serverPlayer);
+        }
+    }
+
+    @SubscribeEvent
     public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
         ItemStack stack = event.getItemStack();
-        if (!(stack.getItem() instanceof AbstractAmmoBox) || !AbstractAmmoBox.isRecharging(stack)) {
+        if (!(stack.getItem() instanceof AmmoBoxItem) || !AmmoBoxItem.isRecharging(stack)) {
             return;
         }
         event.setCanceled(true);
@@ -71,13 +88,13 @@ public final class AmmoBoxHandler {
     private static boolean tickBoxList(List<ItemStack> stacks, long gameTime) {
         boolean anyCompleted = false;
         for (ItemStack stack : stacks) {
-            if (stack.isEmpty() || !(stack.getItem() instanceof AbstractAmmoBox)) {
+            if (stack.isEmpty() || !(stack.getItem() instanceof AmmoBoxItem)) {
                 continue;
             }
-            if (AbstractAmmoBox.isRecharging(stack)
-                    && !AbstractAmmoBox.isTimeReady(stack)
-                    && gameTime >= AbstractAmmoBox.getReadyGameTime(stack)) {
-                anyCompleted |= AbstractAmmoBox.markTimeReady(stack);
+            if (AmmoBoxItem.isRecharging(stack)
+                    && !AmmoBoxItem.isTimeReady(stack)
+                    && gameTime >= AmmoBoxItem.getReadyGameTime(stack)) {
+                anyCompleted |= AmmoBoxItem.markTimeReady(stack);
             }
         }
         return anyCompleted;
@@ -116,13 +133,14 @@ public final class AmmoBoxHandler {
     private static boolean applyMeleeHitToBoxes(List<ItemStack> stacks, float damage) {
         boolean anySatisfied = false;
         for (ItemStack stack : stacks) {
-            if (stack.isEmpty() || !(stack.getItem() instanceof AbstractAmmoBox box)) {
+            if (stack.isEmpty() || !(stack.getItem() instanceof AmmoBoxItem)) {
                 continue;
             }
-            if (AbstractAmmoBox.isRecharging(stack)
-                    && !AbstractAmmoBox.isMeleeReady(stack)
-                    && damage >= box.getRequiredMeleeDamage()) {
-                anySatisfied |= AbstractAmmoBox.markMeleeReady(stack);
+            AmmoBoxDefinition def = AmmoBoxItem.getServerDefinition(stack);
+            if (AmmoBoxItem.isRecharging(stack)
+                    && !AmmoBoxItem.isMeleeReady(stack)
+                    && damage >= def.requiredMeleeDamage()) {
+                anySatisfied |= AmmoBoxItem.markMeleeReady(stack);
             }
         }
         return anySatisfied;
