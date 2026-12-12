@@ -3,11 +3,14 @@
   "item.taczpickups.ammo_pickup": "Ammo Pickup",
   "item.taczpickups.ammo_box": "Ammo Box",
   "attribute.name.taczpickups.ammo_box_gun_refills": "Ammo Box Gun Refills",
+  "attribute.name.taczpickups.ammo_box_buff_duration_multiplier": "Ammo Box Buff Duration Multiplier",
+  "attribute.name.taczpickups.ammo_box_buff_effect_multiplier": "Ammo Box Buff Effect Multiplier",
   "attribute.name.taczpickups.pickup_refill_magazines": "Pickup Refill Magazines",
   "attribute.name.taczpickups.pickup_radius": "Pickup Radius",
+  "attribute.name.taczpickups.ammo_pickup_drop_chance": "Ammo Pickup Drop Chance",
   "effect.taczpickups.ammo_box_cooldown": "Ammo Box Recharging",
-  "effect.taczpickups.ammo_box_buff": "Ammo Box Empowered",
+  "effect.taczpickups.ammo_box_buff": "Ammo Box Buff",
   "tooltip.taczpickups.ammo_box.refill": "Refill %s magazines of ammo for the first %s guns in the hotbar.",
   "tooltip.taczpickups.ammo_box.cooldown": "%ss cooldown.",
-  "tooltip.taczpickups.ammo_box.melee_required": "Deal >=%s melee damage in one hit to recharge."
+  "tooltip.taczpickups.ammo_box.melee_required": "Deal at least %s melee damage in one hit to recharge."
 }

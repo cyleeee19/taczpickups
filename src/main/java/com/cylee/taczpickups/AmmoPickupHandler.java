@@ -7,12 +7,16 @@ import com.tacz.guns.api.item.IGun;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.living.LivingDropsEvent;
 import net.minecraftforge.event.entity.player.EntityItemPickupEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -22,6 +26,39 @@ import java.util.List;
 @Mod.EventBusSubscriber(modid = TaczPickups.MODID)
 public final class AmmoPickupHandler {
     private AmmoPickupHandler() {}
+
+    @SubscribeEvent
+    public static void onLivingDrops(LivingDropsEvent event) {
+        LivingEntity entity = event.getEntity();
+        if (entity.level().isClientSide() || !(entity instanceof Mob)) {
+            return;
+        }
+        double dropChance = TaczPickupsAttributes.DEFAULT_AMMO_PICKUP_DROP_CHANCE;
+        if (event.getSource().getEntity() instanceof Player killer) {
+            dropChance = TaczPickupsAttributes.getAmmoPickupDropChance(killer);
+        }
+        if (dropChance <= 0.0D) {
+            return;
+        }
+        RandomSource random = entity.level().getRandom();
+        int count = (int) Math.floor(dropChance);
+        if (random.nextDouble() < (dropChance - count)) {
+            count++;
+        }
+        for (int i = 0; i < count; i++) {
+            ItemStack stack = new ItemStack(TaczPickups.AMMO_PICKUP.get());
+            AmmoPickupItem.assignRandomDisplayAmmo(stack, random);
+            ItemEntity drop = new ItemEntity(
+                    entity.level(),
+                    entity.getX(),
+                    entity.getY() + 0.25D,
+                    entity.getZ(),
+                    stack
+            );
+            drop.setDefaultPickUpDelay();
+            event.getDrops().add(drop);
+        }
+    }
 
     @SubscribeEvent
     public static void onEntityJoinLevel(EntityJoinLevelEvent event) {

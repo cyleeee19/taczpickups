@@ -218,6 +218,7 @@ public final class AmmoBoxRegistry {
         float cooldownSeconds = Math.max(0.0F, getFloat(root, "cooldown_seconds", 15.0F));
         int cooldownTicks = Math.round(cooldownSeconds * 20.0F);
         float requiredMeleeDamage = Math.max(0.0F, getFloat(root, "required_melee_damage", 5.0F));
+        float buffDurationSeconds = Math.max(0.0F, getFloat(root, "buff_duration_seconds", 0.0F));
         List<String> commands = getStringList(root.get("commands"));
         List<String> extraTooltips = new ArrayList<>();
         extraTooltips.addAll(getStringList(root.get("extra_tooltip")));
@@ -251,6 +252,7 @@ public final class AmmoBoxRegistry {
                 refillMagazines,
                 cooldownTicks,
                 requiredMeleeDamage,
+                buffDurationSeconds,
                 commands,
                 extraTooltips,
                 bodyTint,

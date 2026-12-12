@@ -16,6 +16,7 @@ public record AmmoBoxDefinition(
         float refillMagazines,
         int cooldownTicks,
         float requiredMeleeDamage,
+        float buffDurationSeconds,
         List<String> commands,
         List<String> extraTooltips,
         int bodyTint,
@@ -36,6 +37,7 @@ public record AmmoBoxDefinition(
             1.25F,
             20 * 20,
             6.0F,
+            0.0F,
             List.of(),
             List.of(),
             DEFAULT_BODY_TINT,
@@ -61,6 +63,7 @@ public record AmmoBoxDefinition(
         buf.writeFloat(refillMagazines);
         buf.writeVarInt(cooldownTicks);
         buf.writeFloat(requiredMeleeDamage);
+        buf.writeFloat(buffDurationSeconds);
         buf.writeCollection(extraTooltips, FriendlyByteBuf::writeUtf);
         buf.writeInt(bodyTint);
         buf.writeInt(ringTint);
@@ -76,6 +79,7 @@ public record AmmoBoxDefinition(
         float refillMagazines = buf.readFloat();
         int cooldownTicks = buf.readVarInt();
         float requiredMeleeDamage = buf.readFloat();
+        float buffDurationSeconds = buf.readFloat();
         List<String> extraTooltips = buf.readList(FriendlyByteBuf::readUtf);
         int bodyTint = buf.readInt();
         int ringTint = buf.readInt();
@@ -89,6 +93,7 @@ public record AmmoBoxDefinition(
                 refillMagazines,
                 cooldownTicks,
                 requiredMeleeDamage,
+                buffDurationSeconds,
                 Collections.emptyList(),
                 extraTooltips,
                 bodyTint,

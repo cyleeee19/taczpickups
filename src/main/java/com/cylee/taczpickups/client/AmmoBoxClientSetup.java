@@ -34,6 +34,14 @@ public final class AmmoBoxClientSetup {
         return TaczPickupsAttributes.getAmmoBoxGunRefills(Minecraft.getInstance().player);
     }
 
+    public static double getClientAmmoBoxBuffDurationMultiplier() {
+        return TaczPickupsAttributes.getAmmoBoxBuffDurationMultiplier(Minecraft.getInstance().player);
+    }
+
+    public static double getClientAmmoBoxBuffEffectMultiplier() {
+        return TaczPickupsAttributes.getAmmoBoxBuffEffectMultiplier(Minecraft.getInstance().player);
+    }
+
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
         AmmoBoxRegistry.setOnClientSyncCallback(AmmoBoxBakedModel::clearCache);

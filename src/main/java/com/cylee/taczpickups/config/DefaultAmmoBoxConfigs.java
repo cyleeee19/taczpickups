@@ -17,10 +17,10 @@ public final class DefaultAmmoBoxConfigs {
             cooldown_seconds: 20
             required_melee_damage: 6.0
             # Commands run as the player (permission level 2, silently) when used.
-            # Supports @s and {player}.
+            # Supports @s, {player}, {duration}, {duration:N}, {effect:N}, {duration_int}, {duration_int:N}, {effect_int:N}.
             commands:
-              - "cattributes mag @s next_reload cattributes:reload_speed_multiplier add_value 0.5"
-            extra_tooltip: "Increases reload speed of next reload by +50%."
+              - "cattributes mag @s next_reload cattributes:reload_speed_multiplier add_value {effect:0.5}"
+            extra_tooltip: "Increases reload speed of next reload by +{effect:50}%."
             visuals:
               body_tint: "#727D6B"
               ring_tint: "#FFFFFF"
@@ -36,10 +36,11 @@ public final class DefaultAmmoBoxConfigs {
             refill_magazines: 1.25
             cooldown_seconds: 20
             required_melee_damage: 6.0
+            buff_duration_seconds: 10
             commands:
-              - "cattributes jump_crits @s true 8 iron_ammo_box"
-              - "effect give @s taczpickups:ammo_box_buff 8 0 true"
-            extra_tooltip: "Multiplies melee damage by x1.5 while falling for 8s."
+              - "cattributes timed @s minecraft:generic.movement_speed add_multiplied_base {effect:0.3} {duration} amethyst_ammo_box"
+            extra_tooltip: "Increases movement speed by +{effect:30}% for {duration}s."
+
             visuals:
               body_tint: "#727D6B"
               ring_tint: "#FFFFFF"
@@ -56,7 +57,7 @@ public final class DefaultAmmoBoxConfigs {
             cooldown_seconds: 20
             required_melee_damage: 9.0
             commands:
-              - 'summon minecraft:item ~ ~ ~ {Item:{id:"taczpickups:ammo_pickup",Count:1b},PickupDelay:10}'
+              - 'summon minecraft:item ~ ~ ~ {Item:{id:"taczpickups:ammo_pickup",Count:1b}}'
             extra_tooltip: "Drops an ammo pickup at your feet."
             visuals:
               body_tint: "#727D6B"
@@ -73,10 +74,10 @@ public final class DefaultAmmoBoxConfigs {
             refill_magazines: 1.5
             cooldown_seconds: 20
             required_melee_damage: 9.0
+            buff_duration_seconds: 10
             commands:
-              - "cattributes timed @s minecraft:generic.movement_speed add_multiplied_base 0.25 8 amethyst_ammo_box"
-              - "effect give @s taczpickups:ammo_box_buff 8 0 true"
-            extra_tooltip: "Increases movement speed by +25% for 8s."
+              - "cattributes jump_crits @s true {duration} iron_ammo_box"
+            extra_tooltip: "Multiplies melee damage by x1.5 while falling for {duration}s."
             visuals:
               body_tint: "#727D6B"
               ring_tint: "#FFFFFF"
@@ -92,11 +93,11 @@ public final class DefaultAmmoBoxConfigs {
             refill_magazines: 2.0
             cooldown_seconds: 20
             required_melee_damage: 14.0
+            buff_duration_seconds: 6
             commands:
               - "cattributes cleanse @s"
-              - "cattributes timed @s cattributes:direct_hps add_value 2 6 diamond_ammo_box"
-              - "effect give @s taczpickups:ammo_box_buff 6 0 true"
-            extra_tooltip: "Cleanses all negative effects and restores 2 HP/s for 6s."
+              - "cattributes timed @s cattributes:direct_hps add_value {effect:2} {duration} diamond_ammo_box"
+            extra_tooltip: "Cleanses all negative effects and restores {effect:2} HP/s for {duration}s."
             visuals:
               body_tint: "#727D6B"
               ring_tint: "#FFFFFF"
@@ -113,9 +114,9 @@ public final class DefaultAmmoBoxConfigs {
             cooldown_seconds: 20
             required_melee_damage: 18.0
             commands:
-              - "cattributes queue @s gun cattributes:lifesteal add_value 0.5"
-              - "cattributes queue @s gun cattributes:lifesteal_cap set 30"
-            extra_tooltip: "Increases life steal by +50% (capped at 30 HP/s) for the next shot."
+              - "cattributes queue @s universal cattributes:lifesteal add_value {effect:0.5}"
+              - "cattributes queue @s universal cattributes:lifesteal_cap set 30"
+            extra_tooltip: "Increases life steal by +{effect:50}% (capped at 30 HP/s) for the next hit."
             visuals:
               body_tint: "#3B373B"
               ring_tint: "#FFFFFF"

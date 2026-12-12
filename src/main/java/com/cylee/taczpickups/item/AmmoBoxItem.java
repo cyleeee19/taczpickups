@@ -35,6 +35,8 @@ import net.minecraftforge.fml.DistExecutor;
 import javax.annotation.Nullable;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class AmmoBoxItem extends Item {
     public static final String TAG_BOX_ID = "BoxId";
@@ -42,6 +44,9 @@ public class AmmoBoxItem extends Item {
     private static final String TAG_READY_TIME = "TaczPickupsBoxReadyTime";
     private static final String TAG_TIME_READY = "TaczPickupsBoxTimeReady";
     private static final String TAG_MELEE_READY = "TaczPickupsBoxMeleeReady";
+    private static final Pattern PLACEHOLDER_PATTERN = Pattern.compile(
+            "\\{(duration|duration_int|effect|effect_int)(?::(-?\\d+(?:\\.\\d+)?))?\\}"
+    );
 
     public AmmoBoxItem(Properties properties) {
         super(properties.stacksTo(1));
@@ -157,7 +162,10 @@ public class AmmoBoxItem extends Item {
             if (totalGranted > 0) {
                 TaczPickupsNetwork.sendAmmoPickupNotify(serverPlayer, totalGranted);
             }
-            executeCommands(serverPlayer, def.commands());
+            double buffDurationMult = TaczPickupsAttributes.getAmmoBoxBuffDurationMultiplier(serverPlayer);
+            double buffEffectMult = TaczPickupsAttributes.getAmmoBoxBuffEffectMultiplier(serverPlayer);
+            executeCommands(serverPlayer, def, buffDurationMult, buffEffectMult);
+            applyBuffIndicator(serverPlayer, def.buffDurationSeconds(), buffDurationMult);
             disableAllAmmoBoxes(serverPlayer, level.getGameTime(), def.cooldownTicks());
             serverPlayer.getInventory().setChanged();
         }
@@ -194,7 +202,13 @@ public class AmmoBoxItem extends Item {
         return totalGranted;
     }
 
-    private static void executeCommands(ServerPlayer player, List<String> commands) {
+    private static void executeCommands(
+            ServerPlayer player,
+            AmmoBoxDefinition def,
+            double buffDurationMult,
+            double buffEffectMult
+    ) {
+        List<String> commands = def.commands();
         if (commands.isEmpty() || player.getServer() == null) {
             return;
         }
@@ -212,7 +226,25 @@ public class AmmoBoxItem extends Item {
                 command = command.substring(1);
             }
             command = command.replace("{player}", playerName);
+            command = expandPlaceholders(command, def.buffDurationSeconds(), buffDurationMult, buffEffectMult, false);
             dispatcher.performPrefixedCommand(source, command);
+        }
+    }
+
+    private static void applyBuffIndicator(ServerPlayer player, float buffDurationSeconds, double buffDurationMult) {
+        if (buffDurationSeconds <= 0.0F || buffDurationMult <= 0.0D) {
+            return;
+        }
+        int buffTicks = Math.round((float) (buffDurationSeconds * buffDurationMult * 20.0D));
+        if (buffTicks > 0) {
+            player.addEffect(new MobEffectInstance(
+                    TaczPickupsEffects.AMMO_BOX_BUFF.get(),
+                    buffTicks,
+                    0,
+                    false,
+                    false,
+                    true
+            ));
         }
     }
 
@@ -268,6 +300,10 @@ public class AmmoBoxItem extends Item {
         String magazines = formatNumber(def.refillMagazines());
         Integer clientRefills = DistExecutor.unsafeCallWhenOn(Dist.CLIENT, () -> () -> AmmoBoxClientSetup.getClientAmmoBoxGunRefills());
         int maxGunsRefilled = clientRefills != null ? clientRefills : TaczPickupsAttributes.DEFAULT_AMMO_BOX_GUN_REFILLS;
+        Double clientDurationMult = DistExecutor.unsafeCallWhenOn(Dist.CLIENT, () -> () -> AmmoBoxClientSetup.getClientAmmoBoxBuffDurationMultiplier());
+        double buffDurationMult = clientDurationMult != null ? clientDurationMult : TaczPickupsAttributes.DEFAULT_AMMO_BOX_BUFF_DURATION_MULTIPLIER;
+        Double clientEffectMult = DistExecutor.unsafeCallWhenOn(Dist.CLIENT, () -> () -> AmmoBoxClientSetup.getClientAmmoBoxBuffEffectMultiplier());
+        double buffEffectMult = clientEffectMult != null ? clientEffectMult : TaczPickupsAttributes.DEFAULT_AMMO_BOX_BUFF_EFFECT_MULTIPLIER;
 
         tooltip.add(Component.translatable(
                 "tooltip.taczpickups.ammo_box.refill",
@@ -275,7 +311,8 @@ public class AmmoBoxItem extends Item {
         ).withStyle(ChatFormatting.GRAY));
 
         for (String extra : def.extraTooltips()) {
-            tooltip.add(Component.literal(extra).withStyle(ChatFormatting.GRAY));
+            String formattedExtra = expandPlaceholders(extra, def.buffDurationSeconds(), buffDurationMult, buffEffectMult, true);
+            tooltip.add(Component.literal(formattedExtra).withStyle(ChatFormatting.GRAY));
         }
 
         boolean waitingForCooldown = isRecharging(stack) && !isTimeReady(stack);
@@ -294,14 +331,70 @@ public class AmmoBoxItem extends Item {
         }
     }
 
+    private static String expandPlaceholders(
+            String template,
+            double baseDurationSeconds,
+            double durationMult,
+            double effectMult,
+            boolean forTooltip
+    ) {
+        if (template.indexOf('{') < 0) {
+            return template;
+        }
+        Matcher matcher = PLACEHOLDER_PATTERN.matcher(template);
+        StringBuilder sb = new StringBuilder(template.length());
+        while (matcher.find()) {
+            String key = matcher.group(1);
+            String numGroup = matcher.group(2);
+            String replacement;
+            switch (key) {
+                case "duration" -> {
+                    double base = numGroup != null ? Double.parseDouble(numGroup) : baseDurationSeconds;
+                    replacement = formatScaled(base * durationMult, forTooltip ? 2 : 4);
+                }
+                case "duration_int" -> {
+                    double base = numGroup != null ? Double.parseDouble(numGroup) : baseDurationSeconds;
+                    replacement = Long.toString(Math.round(base * durationMult));
+                }
+                case "effect" -> {
+                    if (numGroup == null) {
+                        replacement = matcher.group(0);
+                    } else {
+                        replacement = formatScaled(Double.parseDouble(numGroup) * effectMult, forTooltip ? 2 : 4);
+                    }
+                }
+                case "effect_int" -> {
+                    if (numGroup == null) {
+                        replacement = matcher.group(0);
+                    } else {
+                        replacement = Long.toString(Math.round(Double.parseDouble(numGroup) * effectMult));
+                    }
+                }
+                default -> replacement = matcher.group(0);
+            }
+            matcher.appendReplacement(sb, Matcher.quoteReplacement(replacement));
+        }
+        matcher.appendTail(sb);
+        return sb.toString();
+    }
+
+    private static String formatScaled(double value, int maxDecimals) {
+        String formatted = String.format(Locale.ROOT, "%." + maxDecimals + "f", value);
+        int dot = formatted.indexOf('.');
+        if (dot >= 0) {
+            int end = formatted.length();
+            while (end > dot + 1 && formatted.charAt(end - 1) == '0') {
+                end--;
+            }
+            if (end == dot + 1) {
+                end = dot;
+            }
+            formatted = formatted.substring(0, end);
+        }
+        return formatted.equals("-0") ? "0" : formatted;
+    }
+
     private static String formatNumber(float value) {
-        if (value == (int) value) {
-            return Integer.toString((int) value);
-        }
-        String formatted = String.format(Locale.ROOT, "%.2f", value);
-        if (formatted.endsWith("0")) {
-            formatted = formatted.substring(0, formatted.length() - 1);
-        }
-        return formatted;
+        return formatScaled(value, 2);
     }
 }

@@ -6,10 +6,14 @@
   "refmap": "taczpickups.refmap.json",
   "mixins": [
     "AbstractGunItemMixin",
-    "ModernKineticGunItemMixin"
+    "AmmoItemMixin",
+    "ModernKineticGunItemMixin",
+    "RecipeManagerMixin",
+    "TaczAmmoBoxItemMixin"
   ],
   "client": [
     "ClientAmmoCountMixin",
+    "GunAmmoQueryEntryMixin",
     "GunHudOverlayMixin"
   ],
   "injectors": {
