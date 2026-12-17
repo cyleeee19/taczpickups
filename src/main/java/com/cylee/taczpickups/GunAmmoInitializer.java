@@ -16,14 +16,18 @@ public final class GunAmmoInitializer {
 
     public static final int DEFAULT_MAX_RESERVE_MAGAZINES = 2;
     public static final int PISTOL_MAX_RESERVE_MAGAZINES = 3;
+    public static final int MG_MAX_RESERVE_MAGAZINES = 1;
 
     private GunAmmoInitializer() {}
 
     public static int getMaxReserveMagazines(CommonGunIndex index) {
         if (index != null && "pistol".equalsIgnoreCase(index.getType())) {
             return PISTOL_MAX_RESERVE_MAGAZINES;
+        } else if (index != null && "mg".equalsIgnoreCase(index.getType())){
+            return MG_MAX_RESERVE_MAGAZINES;
+        } else {
+            return DEFAULT_MAX_RESERVE_MAGAZINES;
         }
-        return DEFAULT_MAX_RESERVE_MAGAZINES;
     }
 
     @SubscribeEvent
