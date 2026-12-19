@@ -79,6 +79,7 @@ repositories {
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+    implementation 'org.luaj:luaj-jse:3.0.1'
     implementation fg.deobf("curse.maven:timeless-and-classics-zero-1028108:9623132")
     implementation fg.deobf("blank:cattributes:0.1.1")
     minecraftLibrary 'org.yaml:snakeyaml:2.2'

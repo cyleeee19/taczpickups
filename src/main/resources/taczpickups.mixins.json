@@ -13,8 +13,11 @@
   ],
   "client": [
     "ClientAmmoCountMixin",
+    "ClientGunTooltipMixin",
     "GunAmmoQueryEntryMixin",
-    "GunHudOverlayMixin"
+    "GunHudOverlayMixin",
+    "GunSmithTableScreenMixin",
+    "RecipeSortKeyAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

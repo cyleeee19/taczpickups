@@ -10,7 +10,7 @@
 - Every TaCZ gun stores its own reserve ammo directly on the gun item instead of pulling individual caliber items from your inventory.
 - **Initial Ammo:** The first time a gun enters a player's inventory, it is seeded once with:
   - **1 full magazine** loaded in the gun, plus
-  - **2 reserve magazines** for standard guns, or **3 reserve magazines** for **pistols**.
+  - **2 reserve magazines** for standard guns, **1 reserve magazine** for **mgs** and **3 reserve magazines** for **pistols**.
 - Guns that normally use `INVENTORY` feed mode are automatically converted to reload from their gun-bound reserve.
 - Because individual ammo items are no longer needed, `tacz:ammo` and `tacz:ammo_box` items are hidden from Creative tabs and JEI, and all ammo / `tacz:ammo_box` crafting recipes are removed from vanilla crafting, TaCZ workbenches, third-party gunpack workbenches, and JEI.
 
